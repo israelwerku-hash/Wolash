@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PetSpecies {
+  LAMB
+  DOVE
+}
+
+enum MemberRole {
+  CREATOR
+  PARTNER
+}
+
+enum ItemCategory {
+  HAT
+  BACKGROUND
+}
+
+model Profile {
+  id          String   @id @db.Uuid // Matches Supabase auth.users.id
+  displayName String
+  isAnonymous Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  memberships    PairMember[]
+  checkIns       CheckIn[]
+  forfeitsIssued Forfeit[]    @relation("ForfeitIssuer")
+  forfeitsOwed   Forfeit[]    @relation("ForfeitOwedBy")
+}
+
+model Pair {
+  id                String     @id @default(uuid()) @db.Uuid
+  inviteCode        String     @unique @db.VarChar(6)
+  petSpecies        PetSpecies
+  petName           String
+  petLevel          Int        @default(1)
+  petXp             Int        @default(0)
+  coins             Int        @default(0)
+  currentStreak     Int        @default(0)
+  lastCompletedDate String?    // YYYY-MM-DD when both (or solo) finished
+  lastPenaltyDate   String?    // YYYY-MM-DD when 10-min overdue XP penalty was applied
+  lastPenaltyXp     Int        @default(0)
+  isSoloPreview     Boolean    @default(false)
+  activeHatId       String?
+  activeBgId        String?
+  createdAt         DateTime   @default(now())
+
+  members   PairMember[]
+  checkIns  CheckIn[]
+  forfeits  Forfeit[]
+  inventory PairInventory[]
+}
+
+model PairMember {
+  id       String     @id @default(uuid()) @db.Uuid
+  pairId   String     @db.Uuid
+  userId   String     @db.Uuid
+  role     MemberRole
+  joinedAt DateTime   @default(now())
+
+  pair Pair    @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pairId, userId])
+  @@index([userId])
+}
+
+model DailyReading {
+  id               String @id @default(uuid()) @db.Uuid
+  dayNumber        Int    @unique // 1..7 (seeded public-domain WEB passages)
+  reference        String
+  title            String
+  passageText      String
+  reflectionPrompt String
+
+  checkIns CheckIn[]
+}
+
+model CheckIn {
+  id          String   @id @default(uuid()) @db.Uuid
+  pairId      String   @db.Uuid
+  userId      String   @db.Uuid
+  readingId   String   @db.Uuid
+  studyDate   String   // YYYY-MM-DD
+  takeaway    String
+  completedAt DateTime @default(now())
+
+  pair    Pair         @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  user    Profile      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reading DailyReading @relation(fields: [readingId], references: [id])
+
+  @@unique([pairId, userId, studyDate])
+  @@index([pairId, studyDate])
+}
+
+model Forfeit {
+  id             String   @id @default(uuid()) @db.Uuid
+  pairId         String   @db.Uuid
+  studyDate      String   // YYYY-MM-DD of the missed day
+  issuedByUserId String   @db.Uuid
+  owedByUserId   String   @db.Uuid
+  promptText     String
+  acknowledged   Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  pair     Pair    @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  issuedBy Profile @relation("ForfeitIssuer", fields: [issuedByUserId], references: [id])
+  owedBy   Profile @relation("ForfeitOwedBy", fields: [owedByUserId], references: [id])
+
+  @@unique([pairId, studyDate])
+}
+
+model ShopItem {
+  id        String       @id
+  name      String
+  category  ItemCategory
+  costCoins Int
+  isPro     Boolean      @default(false)
+  assetKey  String
+
+  ownedBy PairInventory[]
+}
+
+model PairInventory {
+  id         String   @id @default(uuid()) @db.Uuid
+  pairId     String   @db.Uuid
+  itemId     String
+  unlockedAt DateTime @default(now())
+
+  pair Pair     @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  item ShopItem @relation(fields: [itemId], references: [id])
+
+  @@unique([pairId, itemId])
+}
+
+model ProWaitlist {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  userId    String?  @db.Uuid
+  pairId    String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([pairId])
+}

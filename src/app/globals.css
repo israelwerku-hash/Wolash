@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fdf8f2;
+  --foreground: #252320;
+  --surface: #ffffff;
+  --surface-muted: #f5ede2;
+  --sage: #4f7a5b;
+  --amber: #e8a838;
+  --terracotta: #d96b52;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-plus-jakarta);
+  --font-serif: var(--font-fraunces);
+}
+
+html,
+body {
+  background-color: #efe7dc;
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+}
